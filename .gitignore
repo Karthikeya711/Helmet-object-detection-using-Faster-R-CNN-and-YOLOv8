@@ -1,0 +1,33 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyTorch & Matplotlib cache
+.cache/
+outputs/.matplotlib/
+*.cache
+
+# Heavy Datasets (Keep code light; datasets are stored locally / cloud drives)
+Dataset/
+runs/
+
+# Large Model Weights (GitHub has a strict 100MB limit per file)
+# The pre-trained COCO file (167MB) and Faster R-CNN checkpoint (166MB) exceed GitHub's limit
+*.pth
+fasterrcnn_resnet50_fpn_coco-258fb6c6.pth
+outputs/rcnn/*.pth
+
+# Jupyter & Editor files
+.ipynb_checkpoints/
+*.ipynb.bak
+.vscode/
+.idea/
+
+# Windows specific
+Thumbs.db
+Desktop.ini
+
