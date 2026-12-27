@@ -40,7 +40,6 @@
     <!-- ============ IMAGE ============ -->
     <section id="tab-image" class="panel">
       <div class="toolbar">
-        <label class="switch"><input type="checkbox" id="image-compare"><span></span>Compare with YOLOv8n</label>
         <label class="slider" id="threshold-control" hidden>Faster R-CNN confidence
           <input type="range" id="threshold" min="0.3" max="0.9" step="0.05" value="0.6">
           <output id="threshold-value">0.60</output>
@@ -63,7 +62,6 @@
     <!-- ============ VIDEO ============ -->
     <section id="tab-video" class="panel" hidden>
       <div class="toolbar">
-        <label class="switch"><input type="checkbox" id="video-compare"><span></span>Compare with Faster R-CNN</label>
         <button class="ghost" id="video-stop" hidden>Stop</button>
         <button class="ghost" id="video-replay" hidden>Run again</button>
       </div>
@@ -75,9 +73,7 @@
         <span>or click to choose · MP4, AVI, MOV, MKV, WEBM up to 500 MB</span>
       </label>
 
-      <div class="busy" id="video-busy" hidden><i></i><span id="video-busy-text">Uploading…</span>
-        <progress id="video-progress" max="1" value="0" hidden></progress>
-      </div>
+      <div class="busy" id="video-busy" hidden><i></i><span id="video-busy-text">Uploading…</span></div>
       <p class="error" id="video-error" role="alert" hidden></p>
       <div id="video-results" class="results"></div>
     </section>

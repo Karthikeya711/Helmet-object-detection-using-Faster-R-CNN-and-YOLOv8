@@ -5,7 +5,7 @@ import { $, el, setupDropzone, showError, modelHead, reportView, cropGallery } f
 const COLOURS = { helmet: "#22c55e", violation: "#ef4444", uncertain: "#f59e0b" };
 const LABELS = { helmet: "Helmet", violation: "No helmet", uncertain: "Check" };
 
-let current = null;   // { file, data, photo }
+let current = null;   // { result, photo }
 let requestNumber = 0;
 
 function draw(canvas, photo, detections) {
@@ -51,7 +51,7 @@ function crops(photo, detections) {
     });
 }
 
-function resultColumn(result, photo) {
+function resultView(result, photo) {
   const canvas = el("canvas", { class: "frame", role: "img", "aria-label": `${result.model} detections` });
   draw(canvas, photo, result.detections);
   const column = el("div", {},
@@ -65,29 +65,25 @@ function resultColumn(result, photo) {
 }
 
 function render() {
-  const { data, photo } = current;
-  const two = data.results.length > 1;
-  $("#image-results").replaceChildren(
-    el("div", { class: two ? "columns two" : "columns" },
-      ...data.results.map((r) => resultColumn(r, photo))));
+  $("#image-results").replaceChildren(resultView(current.result, current.photo));
 }
 
 async function analyze(file) {
   const number = ++requestNumber;
-  const compare = $("#image-compare").checked;
   showError($("#image-error"), "");
   $("#image-busy").hidden = false;
   $("#image-results").replaceChildren();
   $("#print").hidden = $("#threshold-control").hidden = true;
   try {
-    const data = await api.analyzeImage(file, compare);
+    const data = await api.analyzeImage(file);
     const photo = new Image();
     photo.src = data.image;
     await photo.decode();
     if (number !== requestNumber) return;    // a newer upload replaced this one
-    current = { file, data, photo };
-    $("#threshold").value = data.results[0].threshold;
-    $("#threshold-value").textContent = data.results[0].threshold.toFixed(2);
+    const { result } = data;
+    current = { result, photo };
+    $("#threshold").value = result.threshold;
+    $("#threshold-value").textContent = result.threshold.toFixed(2);
     $("#print").hidden = $("#threshold-control").hidden = false;
     render();
   } catch (error) {
@@ -98,12 +94,12 @@ async function analyze(file) {
 }
 
 async function changeThreshold() {
-  const result = current?.data.results[0];
+  const result = current?.result;
   if (!result) return;
   const threshold = Number($("#threshold").value);
   try {
     const update = await api.rebuildReport(result.model_key, threshold, result.raw);
-    if (result !== current.data.results[0] || threshold !== Number($("#threshold").value)) return;
+    if (result !== current.result || threshold !== Number($("#threshold").value)) return;
     Object.assign(result, update, { threshold });
     render();
   } catch (error) {
@@ -113,7 +109,6 @@ async function changeThreshold() {
 
 export function initImageTab() {
   setupDropzone($("#image-drop"), $("#image-input"), analyze);
-  $("#image-compare").addEventListener("change", () => { if (current) analyze(current.file); });
   $("#threshold").addEventListener("input", () => {
     $("#threshold-value").textContent = Number($("#threshold").value).toFixed(2);
   });

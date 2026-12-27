@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ mimetypes.add_type("text/javascript", ".js")
 
 UPLOAD_DIR = Path(tempfile.mkdtemp(prefix="helmet_web_"))
 VIDEO_TYPES = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v"}
-videos = {}      # id -> {"path", "info", "session", "job"}
+videos = {}      # id -> {"path", "info", "session"}
 models_ready = threading.Event()
 
 
@@ -48,7 +48,7 @@ app = FastAPI(title="Helmet Safety Inspector", lifespan=lifespan)
 @app.get("/api/health")
 def health():
     return {"ready": models_ready.is_set(), "device": DEVICE,
-            "thresholds": config.THRESHOLDS, "compare_max_seconds": config.COMPARE_MAX_SECONDS}
+            "thresholds": config.THRESHOLDS}
 
 
 # ---------------------------------------------------------------- images
@@ -65,7 +65,7 @@ def _read_image(upload):
 
 
 @app.post("/api/images")
-def analyze_image(file: UploadFile = File(...), compare: bool = False):
+def analyze_image(file: UploadFile = File(...)):
     image = _read_image(file)
     bgr = np.ascontiguousarray(np.array(image)[:, :, ::-1])
 
@@ -75,22 +75,20 @@ def analyze_image(file: UploadFile = File(...), compare: bool = False):
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=90)
 
-    results = []
-    for key in (["rcnn", "yolo"] if compare else ["rcnn"]):
-        detector = DETECTORS[key]
-        detector.load()
-        detections, ms = detector.detect(bgr)
-        for det in detections:
-            det["box"] = [round(v * scale, 1) for v in det["box"]]
-        threshold = config.THRESHOLDS[key]
-        results.append({
-            "model": detector.name, "model_key": key, "threshold": threshold,
-            "inference_ms": round(ms, 1), "raw": detections,
-            **safety.image_report(detections, key, threshold),
-        })
+    detector = DETECTORS["rcnn"]
+    detector.load()
+    detections, ms = detector.detect(bgr)
+    for det in detections:
+        det["box"] = [round(v * scale, 1) for v in det["box"]]
+    threshold = config.THRESHOLDS[detector.key]
     return {
         "image": "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode(),
-        "width": image.width, "height": image.height, "results": results,
+        "width": image.width, "height": image.height,
+        "result": {
+            "model": detector.name, "model_key": detector.key, "threshold": threshold,
+            "inference_ms": round(ms, 1), "raw": detections,
+            **safety.image_report(detections, detector.key, threshold),
+        },
     }
 
 
@@ -118,9 +116,8 @@ def rebuild_report(body: ReportRequest):
 # ---------------------------------------------------------------- videos
 
 def _halt(entry):
-    for worker in (entry.get("session"), entry.get("job")):
-        if worker:
-            worker.stop.set()
+    if entry["session"]:
+        entry["session"].stop.set()
 
 
 def _entry(video_id):
@@ -156,7 +153,7 @@ def upload_video(file: UploadFile = File(...)):
         old = videos.pop(old_id)
         _halt(old)
         video.remove_file(old["path"])
-    videos[video_id] = {"path": path, "info": info, "session": None, "job": None}
+    videos[video_id] = {"path": path, "info": info, "session": None}
     return {"id": video_id, **info}
 
 
@@ -189,32 +186,6 @@ def live_status(video_id: str):
 def stop_video(video_id: str):
     _halt(_entry(video_id))
     return {"ok": True}
-
-
-@app.post("/api/videos/{video_id}/compare")
-def start_compare(video_id: str):
-    entry = _entry(video_id)
-    _halt(entry)
-    entry["job"] = video.CompareJob(entry["path"], entry["info"])
-    return {"ok": True}
-
-
-@app.get("/api/videos/{video_id}/compare")
-def compare_status(video_id: str):
-    job = _entry(video_id)["job"]
-    if job is None:
-        raise HTTPException(409, "No comparison has been started.")
-    return job.status()
-
-
-@app.get("/api/videos/{video_id}/compare/{model_key}/{number}")
-def compare_frame(video_id: str, model_key: str, number: int):
-    job = _entry(video_id)["job"]
-    frames = job.frames.get(model_key) if job else None
-    if not frames or not 0 <= number < len(frames):
-        raise HTTPException(404, "Frame not found.")
-    return Response(frames[number][1], media_type="image/jpeg",
-                    headers={"Cache-Control": "private, max-age=600"})
 
 
 app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")

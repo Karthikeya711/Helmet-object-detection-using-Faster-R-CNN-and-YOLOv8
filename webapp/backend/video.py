@@ -1,4 +1,4 @@
-"""Video processing: a live stream for one model, and a recorded run for comparison."""
+"""Video processing: tracking, reporting and the live annotated stream."""
 import base64
 import os
 import threading
@@ -63,31 +63,29 @@ def _snapshot(frame, box):
 class _Run:
     """One model working through a video at the pace the video plays."""
 
-    def __init__(self, path, info, model_key, max_seconds=None):
+    def __init__(self, path, info, model_key):
         self.path, self.info, self.key = path, info, model_key
         self.detector = DETECTORS[model_key]
-        self.limit = min(info["duration"], max_seconds) if max_seconds else info["duration"]
+        self.limit = info["duration"]
         self.tracker = Tracker()
         self.events, self.timeline = [], []
         self.stats = {"time": 0.0, "fps": 0.0, "inference_ms": 0.0, "processed": 0,
                       "skipped": 0, "helmets": 0, "violations": 0, "uncertain": 0}
         self._busy = 0.0
 
-    def frames(self, stop, realtime):
-        """Yield (video time, annotated frame). Frames the model is too slow for are skipped.
+    def frames(self, stop):
+        """Yield (video time, annotated frame) at the video's own speed.
 
-        realtime=True waits so output matches the video's own speed. Otherwise the same
-        skipping is calculated from measured processing time without waiting.
+        Frames the model is too slow for are skipped.
         """
         cap = cv2.VideoCapture(str(self.path))
         source_fps = self.info["fps"]
         last_frame = max(1, int(self.limit * source_fps))
-        index, clock, started = -1, 0.0, time.perf_counter()
+        index, started = -1, time.perf_counter()
         try:
             while not stop.is_set():
                 begin = time.perf_counter()
-                now = begin - started if realtime else clock
-                target = max(index + 1, int(now * source_fps))
+                target = max(index + 1, int((begin - started) * source_fps))
                 if target >= last_frame:
                     break
                 while index < target - 1:       # discard frames we have no time for
@@ -105,11 +103,9 @@ class _Run:
                 self._record(t, spent)
                 yield t, image
 
-                clock = max(clock + spent, (index + 1) / source_fps)
-                if realtime:
-                    wait = (index + 1) / source_fps - (time.perf_counter() - started)
-                    if wait > 0:
-                        stop.wait(wait)
+                wait = (index + 1) / source_fps - (time.perf_counter() - started)
+                if wait > 0:
+                    stop.wait(wait)
         finally:
             cap.release()
 
@@ -165,7 +161,7 @@ class LiveSession:
         try:
             self.run.detector.load()
             self.state = "running"
-            for _t, image in self.run.frames(self.stop, realtime=True):
+            for _t, image in self.run.frames(self.stop):
                 data = _jpeg(image)
                 with self._new_frame:
                     self._frame, self._number = data, self._number + 1
@@ -195,42 +191,6 @@ class LiveSession:
         return {"state": self.state, "error": self.error,
                 "progress": min(1.0, self.run.stats["time"] / self.run.limit),
                 **self.run.summary()}
-
-
-class CompareJob:
-    """Runs both models one after the other, so neither slows the other down."""
-
-    def __init__(self, path, info):
-        self.info = info
-        self.runs = [_Run(path, info, key, config.COMPARE_MAX_SECONDS) for key in ("yolo", "rcnn")]
-        self.frames = {run.key: [] for run in self.runs}     # [(time, jpeg), ...]
-        self.stop = threading.Event()
-        self.state, self.error, self.stage, self.progress = "running", None, "Loading models", 0.0
-        threading.Thread(target=self._work, daemon=True).start()
-
-    def _work(self):
-        try:
-            for position, run in enumerate(self.runs):
-                run.detector.load()
-                self.stage = f"Running {run.detector.name}"
-                for t, image in run.frames(self.stop, realtime=False):
-                    self.frames[run.key].append((round(t, 3), _jpeg(image)))
-                    self.progress = (position + min(1.0, t / run.limit)) / len(self.runs)
-            if not self.stop.is_set():
-                self.state, self.progress = "done", 1.0
-        except Exception as exc:
-            self.state, self.error = "error", str(exc)
-
-    def status(self):
-        result = {"state": self.state, "error": self.error, "stage": self.stage,
-                  "progress": round(self.progress, 3)}
-        if self.state == "done":
-            result["duration"] = round(self.runs[0].limit, 2)
-            result["truncated"] = self.info["duration"] > config.COMPARE_MAX_SECONDS
-            result["models"] = [
-                {**run.summary(), "frame_times": [t for t, _ in self.frames[run.key]]}
-                for run in self.runs]
-        return result
 
 
 def remove_file(path):

@@ -23,7 +23,7 @@ const post = (url, body) => request(url, { method: "POST", body });
 
 export const api = {
   health: () => request("/api/health"),
-  analyzeImage: (file, compare) => post(`/api/images?compare=${compare}`, form(file)),
+  analyzeImage: (file) => post("/api/images", form(file)),
   rebuildReport: (model_key, threshold, detections) =>
     request("/api/images/report", {
       method: "POST",
@@ -35,7 +35,4 @@ export const api = {
   liveStatus: (id) => request(`/api/videos/${id}/live`),
   streamUrl: (id) => `/api/videos/${id}/stream?run=${Date.now()}`,
   stopVideo: (id) => post(`/api/videos/${id}/stop`),
-  startCompare: (id) => post(`/api/videos/${id}/compare`),
-  compareStatus: (id) => request(`/api/videos/${id}/compare`),
-  frameUrl: (id, model, number) => `/api/videos/${id}/compare/${model}/${number}`,
 };

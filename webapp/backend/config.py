@@ -20,4 +20,3 @@ MAX_VIDEO_BYTES = 500 * 1024 * 1024
 MAX_DISPLAY_SIDE = 1600     # longest side of the image sent back to the browser
 VIDEO_DISPLAY_WIDTH = 960
 JPEG_QUALITY = 80
-COMPARE_MAX_SECONDS = 60    # video comparison keeps its frames in memory
