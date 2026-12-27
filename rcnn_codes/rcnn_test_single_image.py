@@ -100,7 +100,7 @@ def main():
 
     print(f"Detections found: {len(boxes)}")
     for b, s, l in zip(boxes, scores, labels):
-        print(f"  - {ID_TO_CLASS.get(int(l), l)} ({s:.2f}) at [{int(b[0])}, {int(b[1])}, {int(b[2])}, {int(b[3])]}")
+        print(f"  - {ID_TO_CLASS.get(int(l), l)} ({s:.2f}) at [{int(b[0])}, {int(b[1])}, {int(b[2])}, {int(b[3])}]")
     print(f"Annotated result saved to: {out_path.resolve()}")
 
 

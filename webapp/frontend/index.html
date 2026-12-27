@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HardHat Watch · Helmet Safety Inspector</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ffc61a' d='M2 17h20v2H2zM4 16a8 8 0 0 1 6-7.7V5h4v3.3A8 8 0 0 1 20 16z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="hazard"></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17h20v2H2zM4 16a8 8 0 0 1 6-7.7V5h4v3.3A8 8 0 0 1 20 16z"/></svg>
+      <div><strong>HardHat Watch</strong><span>Helmet safety inspector</span></div>
+    </div>
+    <div id="status" class="pill" role="status">Connecting…</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Who on your site <em>isn't</em> wearing a helmet?</h1>
+      <p>Upload a photo for a careful inspection, or a video to watch detection happen in real time.</p>
+      <ul class="legend">
+        <li><i class="dot helmet"></i>Helmet</li>
+        <li><i class="dot violation"></i>No helmet</li>
+        <li><i class="dot uncertain"></i>Needs a check</li>
+      </ul>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="image" aria-selected="true">
+        <b>Photo inspection</b><span>Faster R-CNN · accuracy first</span>
+      </button>
+      <button role="tab" data-tab="video" aria-selected="false">
+        <b>Video monitoring</b><span>YOLOv8n · real time</span>
+      </button>
+    </nav>
+
+    <!-- ============ IMAGE ============ -->
+    <section id="tab-image" class="panel">
+      <div class="toolbar">
+        <label class="switch"><input type="checkbox" id="image-compare"><span></span>Compare with YOLOv8n</label>
+        <label class="slider" id="threshold-control" hidden>Faster R-CNN confidence
+          <input type="range" id="threshold" min="0.3" max="0.9" step="0.05" value="0.6">
+          <output id="threshold-value">0.60</output>
+        </label>
+        <button class="ghost" id="print" hidden>Save report as PDF</button>
+      </div>
+
+      <label class="dropzone" id="image-drop" tabindex="0">
+        <input type="file" id="image-input" accept="image/*" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zm2 2v9l3.5-3.5 2.5 2.5 3-4 3 4V6zm3 1.5A1.5 1.5 0 1 1 9 10.500 1.5 1.5 0 0 1 9 7.5z"/></svg>
+        <b>Drop a site photo here</b>
+        <span>or click to choose · JPG, PNG, WEBP up to 20 MB</span>
+      </label>
+
+      <div class="busy" id="image-busy" hidden><i></i>Inspecting the photo…</div>
+      <p class="error" id="image-error" role="alert" hidden></p>
+      <div id="image-results" class="results"></div>
+    </section>
+
+    <!-- ============ VIDEO ============ -->
+    <section id="tab-video" class="panel" hidden>
+      <div class="toolbar">
+        <label class="switch"><input type="checkbox" id="video-compare"><span></span>Compare with Faster R-CNN</label>
+        <button class="ghost" id="video-stop" hidden>Stop</button>
+        <button class="ghost" id="video-replay" hidden>Run again</button>
+      </div>
+
+      <label class="dropzone" id="video-drop" tabindex="0">
+        <input type="file" id="video-input" accept="video/*,.mkv,.avi" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v4l6-4v12l-6-4v4H3z"/></svg>
+        <b>Drop a site video here</b>
+        <span>or click to choose · MP4, AVI, MOV, MKV, WEBM up to 500 MB</span>
+      </label>
+
+      <div class="busy" id="video-busy" hidden><i></i><span id="video-busy-text">Uploading…</span>
+        <progress id="video-progress" max="1" value="0" hidden></progress>
+      </div>
+      <p class="error" id="video-error" role="alert" hidden></p>
+      <div id="video-results" class="results"></div>
+    </section>
+  </main>
+
+  <footer>Detection aid only. A person should confirm every finding before acting on it.</footer>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
